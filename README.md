@@ -10,3 +10,7 @@ Terminal build of historical Zed Mono. Family: **ZedMonoTerm Nerd Font Mono**.
 - Validates ASCII, box-drawing and encoded PUA icon advances, family naming and fixed-pitch metadata.
 - Main pushes/manual dispatch upload a ZIP under Actions. Push a v* tag to publish a GitHub Release.
 - Font and embedded icon licenses included in archive.
+
+## Plain terminal fonts (without Nerd Fonts)
+
+Download the **ZedMonoTerm** artifact from a successful Build fonts run. It contains the four original hinted TTFs, copied directly from Iosevka before the patcher runs. Install and select **Zed Mono Term**. ASCII and box-drawing cell widths and family names are verified. The ZIP includes the OFL license and SHA256SUMS. Tagged releases include both the plain and Nerd Font archives.
