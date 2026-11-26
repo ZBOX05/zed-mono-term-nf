@@ -37,7 +37,9 @@ jobs:
           assert len(files) == 4, f"Expected four TTFs, got {len(files)}"
           for path in files:
               with TTFont(path) as font:
-                  assert font["name"].getDebugName(1) == "Zed Mono Term"
+                  family = font["name"].getDebugName(16) or font["name"].getDebugName(1)
+                  print(path.name, "family:", family)
+                  assert family == "Zed Mono Term", family
                   cmap = font.getBestCmap()
                   metrics = font["hmtx"].metrics
                   cell = metrics[cmap[0x20]][0]
