@@ -1,0 +1,70 @@
+name: Build fonts
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ttfautohint fontforge python3-fontforge python3-fonttools
+      - uses: actions/checkout@v4
+        with:
+          repository: be5invis/Iosevka
+          ref: v16.6.0
+          path: iosevka
+      - name: Compile TTF
+        run: |
+          cp private-build-plans.toml iosevka/
+          cd iosevka
+          npm ci
+          npm run build -- ttf::zed-mono-term --jCmd=2
+      - name: Download official Nerd Fonts patcher
+        run: |
+          curl -fL --retry 3 https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/FontPatcher.zip -o patcher.zip
+          mkdir patcher
+          unzip -q patcher.zip -d patcher
+      - name: Patch and verify
+        run: |
+          mkdir -p patched package
+          for font in iosevka/dist/zed-mono-term/ttf/*.ttf; do
+            /usr/bin/python3 patcher/font-patcher --complete --mono --careful --outputdir patched "$font"
+          done
+          /usr/bin/python3 scripts/finalize.py
+          cp iosevka/LICENSE.md package/LICENSE-Iosevka.md
+          cp README.md package/
+          cp -r patcher/src/glyphs package/ICON-LICENSES
+          find package/ICON-LICENSES -type f ! -iname '*license*' ! -iname '*readme*' -delete
+          cd package
+          sha256sum *.ttf > SHA256SUMS
+          zip -r ../ZedMonoTerm-Nerd-Font-Mono.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZedMonoTerm-Nerd-Font-Mono
+          path: ZedMonoTerm-Nerd-Font-Mono.zip
+          if-no-files-found: error
+          retention-days: 90
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZedMonoTerm-Nerd-Font-Mono
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" ZedMonoTerm-Nerd-Font-Mono.zip --verify-tag --title "$TAG" --generate-notes
