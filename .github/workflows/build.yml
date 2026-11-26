@@ -28,6 +28,37 @@ jobs:
           cd iosevka
           npm ci
           npm run build -- ttf::zed-mono-term --jCmd=2
+      - name: Verify and package plain Term fonts
+        run: |
+          /usr/bin/python3 - <<'PY'
+          from pathlib import Path
+          from fontTools.ttLib import TTFont
+          files = sorted(Path("iosevka/dist/zed-mono-term/ttf").glob("*.ttf"))
+          assert len(files) == 4, f"Expected four TTFs, got {len(files)}"
+          for path in files:
+              with TTFont(path) as font:
+                  assert font["name"].getDebugName(1) == "Zed Mono Term"
+                  cmap = font.getBestCmap()
+                  metrics = font["hmtx"].metrics
+                  cell = metrics[cmap[0x20]][0]
+                  for cp in [*range(0x20, 0x7f), *range(0x2500, 0x2580)]:
+                      assert cp in cmap and metrics[cmap[cp]][0] == cell, (path, hex(cp))
+                  assert 0xf0001 not in cmap, "Unexpected Nerd Fonts icon"
+                  print(path.name, "family: Zed Mono Term; cell:", cell)
+          PY
+          mkdir plain-term
+          cp iosevka/dist/zed-mono-term/ttf/*.ttf plain-term/
+          cp iosevka/LICENSE.md plain-term/
+          printf '%s\n' 'Zed Mono Term: original Iosevka build, without Nerd Fonts patches.' > plain-term/README.txt
+          cd plain-term
+          sha256sum *.ttf > SHA256SUMS
+          zip -r ../ZedMonoTerm.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZedMonoTerm
+          path: ZedMonoTerm.zip
+          if-no-files-found: error
+          retention-days: 90
       - name: Download official Nerd Fonts patcher
         run: |
           curl -fL --retry 3 https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/FontPatcher.zip -o patcher.zip
@@ -63,8 +94,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ZedMonoTerm-Nerd-Font-Mono
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZedMonoTerm
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" ZedMonoTerm-Nerd-Font-Mono.zip --verify-tag --title "$TAG" --generate-notes
+        run: gh release create "$TAG" ZedMonoTerm.zip ZedMonoTerm-Nerd-Font-Mono.zip --verify-tag --title "$TAG" --generate-notes
